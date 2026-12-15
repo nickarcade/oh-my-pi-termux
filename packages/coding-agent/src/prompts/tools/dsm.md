@@ -1,6 +1,6 @@
 Open, inspect, edit, and script binary analysis databases.
 
-The `dsm` object exists in JavaScript and Python Eval; it is not a standalone tool. `disassembler.backend` selects IDA, Ghidra, or Binary Ninja.
+The `dsm` object exists in JavaScript and Python Eval; it is not a standalone tool. `disassembler.backend` selects IDA, Ghidra, Binary Ninja, or Kuna.
 
 <instruction>
 - Bare `read <binary>` shows on-disk Mach-O/ELF/PE metadata only; it never opens an analysis database or downloads a backend.
@@ -13,7 +13,7 @@ The `dsm` object exists in JavaScript and Python Eval; it is not a standalone to
 - Every `open` or `get` owns one independent reference. `close()` releases only that reference; the final release closes the database. Child close/disposal cannot close another owner's live reference.
 - `db.handle()` returns a printable reference bound to this live database incarnation. Pass that exact string in a child's task/context; the child MUST `await dsm.open(handle)` and close its returned handle in `finally`. Keep the parent's reference until the children finish.
 - Portable handles work from any project on the same machine, even when a child's cwd/worktree differs. The selected backend must match; an expired handle never creates or reopens a database.
-- Databases appear in `omp ps` labelled `<Backend label> <ref>` (`IDA …`, `Ghidra …`, `Binary Ninja …`); unit ids are UUIDs. Owner references are saved/released on session disposal or conversation/backend change; resumable children retain theirs until explicit close or disposal.
+- Databases appear in `omp ps` labelled `<Backend label> <ref>` (`IDA …`, `Ghidra …`, `Binary Ninja …`, `Kuna …`); unit ids are UUIDs. Owner references are saved/released on session disposal or conversation/backend change; resumable children retain theirs until explicit close or disposal.
 - Handles expose `id`, `backend`, `ref`, `path`, and `info`. Closed references require another `dsm.open(path or handle)` or `dsm.get(id)`.
 
 JavaScript:
@@ -61,6 +61,7 @@ await db.close(save=True)
 - IDA additionally preloads `db` (ida_domain Database), `ida_domain`, `ida_*`, `idautils`; `help_ida()` lists its helpers. `setType`/`set_type` accepts a C declaration.
 - Ghidra additionally preloads `program` / `currentProgram`, `project`, `flat`, `monitor`, `pyghidra`, `jpype`; `help_ghidra()` lists its helpers. Types are C prototypes at function entries and type expressions (`char[16]`, `uint32_t *`) elsewhere.
 - Binary Ninja additionally preloads `bv` (the BinaryView), `binaryninja`, `wait_analysis()`; `help_binja()` lists its helpers. Types work as for Ghidra: a C prototype at a function entry, a type expression elsewhere. `repeatable` on comments is accepted and ignored. Inside a function an address comment is that function's (`func.get_comment_at(ea)`), not a view comment (`bv.get_comment_at(ea)`). A function, its PLT entry and its import slot share one name: `callers`/`xrefs_to` on the function include calls through the other two.
+- Kuna additionally preloads `kuna_bin` and `kuna_mode`; `help_kuna()` lists its helpers. Edits (`rename`, `comment`, `set_type`, `make_function`) persist in an `omp.kuna.json` overlay and replay via `--define-function` and `--assert` on `kuna` invocations; `repeatable` on comments is accepted and ignored, and failing `exec` calls roll back overlay edits.
 - Default exec timeout is 120 s; an unresponsive worker is killed after cancellation. Ghidra pseudocode falls back to disassembly when its decompiler is unavailable.
 - Retained references pin against idle-close and LRU eviction; close every owned handle when done. `disassembler.maxOpen` bounds databases across all backends; unreferenced idle databases may be evicted or closed by `disassembler.idleCloseSec`.
 </instruction>

@@ -4,6 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { cfgBinjaInstall } from "@oh-my-pi/pi-coding-agent/binja/install";
 import { cfgBinjaInstallDir } from "@oh-my-pi/pi-coding-agent/binja/settings";
+import { cfgKunaInstall } from "@oh-my-pi/pi-coding-agent/kuna/install";
+import { cfgKunaBinPath } from "@oh-my-pi/pi-coding-agent/kuna/settings";
 import { Settings } from "@oh-my-pi/pi-coding-agent/config/settings";
 import { cfgDisasmBackend } from "@oh-my-pi/pi-coding-agent/disasm/active";
 import { cfgDisassembler } from "@oh-my-pi/pi-coding-agent/disasm/settings";
@@ -106,12 +108,20 @@ describe("disassembler backend selection", () => {
 	let withoutIdalib: string;
 	let withBinja: string;
 	let withoutBinja: string;
+	let withKunaDir: string;
+	let withKunaBin: string;
+	let withoutKunaBin: string;
 
 	beforeAll(async () => {
 		withIdalib = await fs.mkdtemp(path.join(os.tmpdir(), "ida-install-"));
 		withoutIdalib = await fs.mkdtemp(path.join(os.tmpdir(), "ida-empty-"));
 		withBinja = await fs.mkdtemp(path.join(os.tmpdir(), "binja-install-"));
 		withoutBinja = await fs.mkdtemp(path.join(os.tmpdir(), "binja-empty-"));
+		withKunaDir = await fs.mkdtemp(path.join(os.tmpdir(), "kuna-install-"));
+		withKunaBin = path.join(withKunaDir, process.platform === "win32" ? "kuna.exe" : "kuna");
+		withoutKunaBin = path.join(withKunaDir, "missing-kuna");
+		await Bun.write(withKunaBin, "#!/bin/sh\nexit 0\n");
+		if (process.platform !== "win32") await fs.chmod(withKunaBin, 0o755);
 		for (const lib of ["libidalib.dylib", "libidalib.so", "idalib.dll"]) {
 			await Bun.write(path.join(withIdalib, lib), "");
 		}
@@ -121,7 +131,7 @@ describe("disassembler backend selection", () => {
 	});
 
 	afterAll(async () => {
-		for (const dir of [withIdalib, withoutIdalib, withBinja, withoutBinja]) {
+		for (const dir of [withIdalib, withoutIdalib, withBinja, withoutBinja, withKunaDir]) {
 			await fs.rm(dir, { recursive: true, force: true });
 		}
 	});
@@ -144,6 +154,7 @@ describe("disassembler backend selection", () => {
 		const settings = Settings.isolated({
 			...(backend && { "disassembler.backend": backend }),
 			"ida.installDir": ida(idaInstalled),
+			"kuna.binPath": withoutKunaBin,
 			...(binjaInstalled !== undefined && { "binja.installDir": binja(binjaInstalled) }),
 		});
 		expect<string | undefined>(cfgDisasmBackend.get(settings)).toBe(expected());
@@ -172,6 +183,27 @@ describe("disassembler backend selection", () => {
 			stop();
 		}
 	});
+
+	it("honors explicit Kuna selection and observes kuna.binPath changes", async () => {
+		const settings = Settings.isolated({
+			"disassembler.backend": "kuna",
+			"ida.installDir": withIdalib,
+			"kuna.binPath": withKunaBin,
+		});
+		const changes: unknown[] = [];
+		const stop = cfgDisasmBackend.listen(settings, backend => {
+			changes.push(backend);
+		});
+		try {
+			expect(cfgDisasmBackend.get(settings)).toBe("kuna");
+			expect(cfgKunaInstall.get(settings)).toBe(withKunaBin);
+			cfgKunaBinPath.override(settings, withoutKunaBin);
+			await Promise.resolve();
+			expect(changes).toEqual([undefined]);
+		} finally {
+			stop();
+		}
+	});
 });
 
 describe("database handles", () => {
@@ -183,5 +215,8 @@ describe("database handles", () => {
 		expect(parseDatabaseHandle(handle)).toEqual({ backend: "binja", id: "1a2b3c4d5e6f7a8b-true", instance });
 		expect(() => parseDatabaseHandle(`dsm://radare/1a2b3c4d5e6f7a8b-true/${instance}`)).toThrow("Invalid dsm handle");
 		expect(parseDatabaseHandle("/tmp/binja/sample")).toBeUndefined();
+		const kunaHandle = formatDatabaseHandle({ backend: "kuna", id: "1a2b3c4d5e6f7a8b-true", instance });
+		expect(kunaHandle).toBe(`dsm://kuna/1a2b3c4d5e6f7a8b-true/${instance}`);
+		expect(parseDatabaseHandle(kunaHandle)).toEqual({ backend: "kuna", id: "1a2b3c4d5e6f7a8b-true", instance });
 	});
 });

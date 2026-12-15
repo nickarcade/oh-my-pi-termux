@@ -83,7 +83,7 @@ describe("read routing of a SQLite-format disassembler database", () => {
 
 	it("reports a disabled backend for x.bndb:overview instead of looking up a table", async () => {
 		await fixture("x.bndb");
-		await expect(read("x.bndb:overview")).rejects.toThrow("set disassembler.backend to auto, ida, ghidra, or binja");
+		await expect(read("x.bndb:overview")).rejects.toThrow("set disassembler.backend to auto, ida, ghidra, binja, or kuna");
 	});
 
 	it("shows database metadata for a bare x.bndb without opening it, and keeps :raw byte-verbatim", async () => {
@@ -92,7 +92,7 @@ describe("read routing of a SQLite-format disassembler database", () => {
 		const text = textOutput(await read("x.bndb"));
 		expect(text).toContain("Binary Ninja database (.bndb)");
 		expect(text).toContain("database not opened");
-		expect(text).toContain("auto, ida, ghidra, or binja");
+		expect(text).toContain("auto, ida, ghidra, binja, or kuna");
 		expect(text).not.toContain("probe_rows");
 		expect(acquire).not.toHaveBeenCalled();
 		expect(textOutput(await read("x.bndb:raw"))).toContain("SQLite format 3");

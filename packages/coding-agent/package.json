@@ -311,6 +311,14 @@
 			"types": "./src/binja/*.ts",
 			"import": "./src/binja/*.ts"
 		},
+		"./kuna": {
+			"types": "./src/kuna/index.ts",
+			"import": "./src/kuna/index.ts"
+		},
+		"./kuna/*": {
+			"types": "./src/kuna/*.ts",
+			"import": "./src/kuna/*.ts"
+		},
 		"./ida": {
 			"types": "./src/ida/index.ts",
 			"import": "./src/ida/index.ts"

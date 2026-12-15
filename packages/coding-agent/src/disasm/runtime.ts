@@ -2,6 +2,7 @@ import { resolveBinjaRuntime } from "../binja/runtime";
 import { ghidraInstallStatus } from "../ghidra/install";
 import { resolveGhidraRuntime } from "../ghidra/runtime";
 import { resolveIdaRuntime } from "../ida/runtime";
+import { resolveKunaRuntime } from "../kuna/runtime";
 import type { ToolSession } from "../tools";
 import type { DisasmBackendId, WorkerRuntime } from "./backend";
 
@@ -14,6 +15,8 @@ export function resolveWorkerRuntime(session: ToolSession, backend: DisasmBacken
 			return resolveGhidraRuntime(session);
 		case "binja":
 			return resolveBinjaRuntime(session);
+		case "kuna":
+			return resolveKunaRuntime(session);
 	}
 }
 
@@ -24,6 +27,7 @@ export function installStatus(backend: DisasmBackendId): string | undefined {
 			return ghidraInstallStatus();
 		case "ida":
 		case "binja":
+		case "kuna":
 			// Discovered only; nothing is installed on demand.
 			return undefined;
 	}
